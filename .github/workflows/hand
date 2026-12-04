@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hand Skeleton Tracker</title>
+
+<style>
+html,body{
+    margin:0;
+    padding:0;
+    overflow:hidden;
+    background:#000;
+}
+
+#container{
+    position:relative;
+    width:100vw;
+    height:100vh;
+}
+
+video,
+canvas{
+    position:absolute;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+}
+
+canvas{
+    pointer-events:none;
+}
+</style>
+</head>
+<body>
+
+<div id="container">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="canvas"></canvas>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera\_utils/camera\_utils.js">\</script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing\_utils/drawing\_utils.js">\</script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js">\</script>
+
+<script>
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+const hands = new Hands({
+    locateFile: (file) => {
+        return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}\`;
+    }
+});
+
+hands.setOptions({
+    maxNumHands: 2,
+    modelComplexity: 1,
+    minDetectionConfidence: 0.6,
+    minTrackingConfidence: 0.6
+});
+
+hands.onResults(results => {
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    if(!results.multiHandLandmarks) return;
+
+    for(const landmarks of results.multiHandLandmarks){
+
+        drawConnectors(
+            ctx,
+            landmarks,
+            HAND_CONNECTIONS,
+            {
+                color:'#00FFAA',
+                lineWidth:4
+            }
+        );
+
+        drawLandmarks(
+            ctx,
+            landmarks,
+            {
+                color:'#00FFFF',
+                fillColor:'#00FFFF',
+                radius:5
+            }
+        );
+
+    }
+});
+
+async function startCamera(){
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+        video:{
+            facingMode:"user"
+        },
+        audio:false
+    });
+
+    video.srcObject = stream;
+
+    const camera = new Camera(video,{
+        onFrame: async () => {
+            await hands.send({image: video});
+        },
+        width:1280,
+        height:720
+    });
+
+    camera.start();
+}
+
+startCamera().catch(err=>{
+    alert("无法打开摄像头: " + err.message);
+});
+
+</script>
+
+</body>
+</html>
